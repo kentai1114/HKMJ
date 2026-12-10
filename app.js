@@ -240,7 +240,7 @@
     meldType = b.dataset.m;
     for (const x of $('meldType').children) x.classList.toggle('on', x === b);
   });
-  $('clearHand').addEventListener('click', () => { state.hand.fill(0); state.melds = []; save(); render(); });
+  $('clearHand').addEventListener('click', () => { state.hand.fill(0); state.melds = []; state.flowers = new Array(8).fill(false); save(); render(); });
   $('clearSeen').addEventListener('click', () => { state.seen.fill(0); save(); render(); });
   // 撳兩下先清（artifact 入面唔可以用 confirm）
   function twoTap(id, label, action) {
