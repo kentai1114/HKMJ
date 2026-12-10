@@ -10,13 +10,16 @@
   let winExtras = {}; // 食糊時剔咗嘅運氣番
 
   function newState() {
-    return { hand: new Array(34).fill(0), melds: [], seen: new Array(34).fill(0), opp: [[], [], []] };
+    return { hand: new Array(34).fill(0), melds: [], seen: new Array(34).fill(0), opp: [[], [], []],
+      flowers: new Array(8).fill(false), recent: [] };
   }
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(STORE));
       if (s && Array.isArray(s.hand) && s.hand.length === 34 && Array.isArray(s.seen) && Array.isArray(s.melds)) {
         if (!Array.isArray(s.opp) || s.opp.length !== 3) s.opp = [[], [], []];
+        if (!Array.isArray(s.flowers) || s.flowers.length !== 8) s.flowers = new Array(8).fill(false);
+        if (!Array.isArray(s.recent)) s.recent = [];
         return s;
       }
     } catch (e) { /* ignore */ }
@@ -112,6 +115,7 @@
     } else if (target === 'seen') {
       if (used(t) >= 4) return flash('呢隻牌已經用晒 4 隻');
       state.seen[t]++;
+      logDiscard(t);
     } else if (target === 'opp') {
       if (!addOppMeld(t)) return;
     } else {
@@ -287,12 +291,12 @@
   { const v = getPref('startSeat'); if (v !== null) $('startSeat').value = v; }
   $('seatWind').addEventListener('change', showRot);
 
-  for (const id of ['roundWind', 'seatWind', 'minFan', 'extraFan', 'mode', 'sevenPairs', 'style', 'stage']) {
+  for (const id of ['roundWind', 'seatWind', 'minFan', 'noFlowerFan', 'mode', 'sevenPairs', 'style', 'stage']) {
     const el = $(id);
-    const saved = getPref(id === 'extraFan' ? 'extraFan2' : id);
+    const saved = getPref(id);
     if (saved !== null) { if (el.type === 'checkbox') el.checked = saved === '1'; else el.value = saved; }
     el.addEventListener('change', () => {
-      setPref(id === 'extraFan' ? 'extraFan2' : id, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value);
+      setPref(id, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value);
       if (id === 'roundWind' || id === 'seatWind') refreshSnap();
       render();
     });
@@ -306,16 +310,61 @@
   function settings() {
     return {
       roundWind: +$('roundWind').value, seatWind: +$('seatWind').value, minFan: +$('minFan').value,
-      extraFan: +$('extraFan').value || 0, mode: $('mode').value,
+      flowerParts: flowerParts(), mode: $('mode').value,
       allowSevenPairs: $('sevenPairs').checked, sevenPairsFan: 4,
       style: $('style').value, stage: $('stage').value,
     };
+  }
+
+  // 現物記錄：打出／記低已見嘅次序（冇人食先會繼續打落去，所以全部當現物）
+  function logDiscard(t) {
+    state.recent.push(t);
+    if (state.recent.length > 40) state.recent.splice(0, state.recent.length - 40);
+  }
+  function unlogDiscard(t) {
+    const i = state.recent.lastIndexOf(t);
+    if (i >= 0) state.recent.splice(i, 1);
+  }
+
+  // ---------- 花牌 ----------
+  // 0–3 春夏秋冬，4–7 梅蘭菊竹；東 1、南 2、西 3、北 4
+  const FLOWER_NAMES = ['春', '夏', '秋', '冬', '梅', '蘭', '菊', '竹'];
+  function seatNo() { return +$('seatWind').value - 27; } // 0–3
+  function flowerParts() {
+    const f = state.flowers || [];
+    const cnt = f.filter(Boolean).length;
+    if (cnt === 0) return $('noFlowerFan').checked ? [{ name: '無花', fan: 1 }] : [];
+    if (cnt === 8) return [{ name: '八仙過海', fan: 8 }];
+    const parts = [];
+    const me = seatNo();
+    for (const set of [0, 4]) {
+      const has = [0, 1, 2, 3].map(i => !!f[set + i]);
+      if (has.every(Boolean)) parts.push({ name: '一台花（' + (set ? '梅蘭菊竹' : '春夏秋冬') + '）', fan: 2 });
+      else if (has[me]) parts.push({ name: '正花（' + FLOWER_NAMES[set + me] + '）', fan: 1 });
+    }
+    return parts;
+  }
+  function renderFlowers() {
+    const box = $('flowers'); box.innerHTML = '';
+    const me = seatNo();
+    FLOWER_NAMES.forEach((nm, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'flower' + (state.flowers[i] ? ' on' : '') + (i % 4 === me ? ' mine' : '');
+      b.innerHTML = nm + '<small>' + (i % 4 + 1) + '</small>';
+      b.title = (i % 4 === me ? '正花' : '') + nm;
+      b.addEventListener('click', () => { state.flowers[i] = !state.flowers[i]; save(); render(); });
+      box.appendChild(b);
+    });
+    const parts = flowerParts();
+    $('flowerFan').textContent = parts.length ? parts.map(p => p.name + ' ' + p.fan).join('、') + ' 番' : '冇花番';
   }
 
   // 打出一隻牌：由手牌移去已見
   function discard(t) {
     if (!state.hand[t]) return;
     state.hand[t]--; state.seen[t]++;
+    logDiscard(t);
     save(); render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -378,9 +427,22 @@
     let sc = 0;
     for (let t = 0; t < 34; t++) for (let k = 0; k < state.seen[t]; k++) {
       sc++;
-      sd.appendChild(tileEl(t, { small: true, onClick: () => { state.seen[t]--; save(); render(); } }));
+      sd.appendChild(tileEl(t, { small: true, onClick: () => { state.seen[t]--; unlogDiscard(t); save(); render(); } }));
     }
     $('seenCount').textContent = sc ? '（' + sc + '）' : '';
+
+    // 現物：最近打出、冇人食嘅牌（新到舊）
+    const gd = $('genbutsu'); gd.innerHTML = '';
+    const recent = state.recent.slice(-MJ.TUNE.genbutsuWindow).reverse();
+    recent.forEach((t, age) => {
+      const el = tileEl(t, { small: true });
+      el.style.opacity = String(1 - 0.6 * age / MJ.TUNE.genbutsuWindow);
+      gd.appendChild(el);
+    });
+    $('genbutsuRow').style.display = recent.length ? '' : 'none';
+
+    // 花
+    renderFlowers();
 
     renderResult(n, target14);
   }

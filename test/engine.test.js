@@ -169,6 +169,27 @@ t('對家碰咗中發：白好危險', () => {
   assert.notStrictEqual(top.tile, 33);
 });
 
+t('花：flowerParts 取代 extraFan', () => {
+  const r = MJ.analyze(st('123m456p789s234s55p', { extraFan: 0, flowerParts: [{ name: '正花（春）', fan: 1 }, { name: '一台花（梅蘭菊竹）', fan: 2 }] }));
+  const f = r.win[0].fan;
+  const names = f.parts.map(p => p.name).join(',');
+  assert.ok(/正花/.test(names) && /一台花/.test(names) && !/無花/.test(names), names);
+  // 平糊 1 + 門前清 1 + 正花 1 + 一台花 2
+  assert.strictEqual(f.secured, 5);
+});
+
+t('現物：啱啱冇人食嘅牌危險度大減', () => {
+  const seen = new Array(34).fill(0); seen[0] = 0;
+  const base = st('3456m5p789s11z2468s', { seen: new Array(34).fill(0).map((_, i) => i >= 27 ? 2 : 1), minFan: 1 });
+  const a = MJ.analyze(base).options.find(o => o.tile === 21); // 4索
+  const b = MJ.analyze(Object.assign({}, base, { recent: [5, 9, 21] })).options.find(o => o.tile === 21);
+  assert.ok(b.danger.score < a.danger.score * 0.2, a.danger.score + ' → ' + b.danger.score);
+  assert.ok(/現物/.test(b.danger.reasons[0]), b.danger.reasons[0]);
+  // 舊啲嘅現物冇咁安全
+  const c = MJ.analyze(Object.assign({}, base, { recent: [21, 1, 2, 3, 4, 5, 6, 7] })).options.find(o => o.tile === 21);
+  assert.ok(c.danger.score > b.danger.score && c.danger.score < a.danger.score);
+});
+
 // 效能
 const hands = ['1112345678999m5p', '1122334455667m1z', '13579m2468p135s7z', '11123445566789s'];
 for (const h of hands) {

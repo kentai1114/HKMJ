@@ -201,7 +201,8 @@
     if (route.base >= 13) return limit(route.name);
     if (route.base) parts.push({ name: route.name.replace(/（.*）/, ''), fan: route.base });
     if (ctx.melds.every(m => m.concealed)) parts.push({ name: '門前清', fan: 1 }); // 暗槓唔影響門前清
-    if (ctx.extraFan) parts.push({ name: '花／無花', fan: ctx.extraFan });
+    if (ctx.flowerParts) for (const f of ctx.flowerParts) parts.push(f);
+    else if (ctx.extraFan) parts.push({ name: '花／無花', fan: ctx.extraFan });
     let bonus = 0, bonusTiles = [], expect = 0;
     let base = parts.reduce((a, b) => a + b.fan, 0);
     // 平糊、七對子冇字牌刻子
@@ -463,6 +464,19 @@
   function dangerLevel(score) { return score < 0.12 ? '安全' : score < 0.42 ? '低' : score < 0.72 ? '中' : '高'; }
 
   // 牌局進度：0 = 啱開局，0.9 = 好可能有人叫糊
+  // 現物：最近有人打過、冇人食嘅牌。HK 冇「振聽」，但嗰陣冇人等緊佢，
+  // 隔得越耐（其他人摸過牌、換過聽）就越唔安全。recent：由舊到新嘅打出牌
+  function genbutsuFactor(t, recent) {
+    if (!recent || !recent.length) return { f: 1 };
+    const n = recent.length;
+    for (let age = 0; age < Math.min(n, TUNE.genbutsuWindow); age++) {
+      if (recent[n - 1 - age] === t) {
+        const f = TUNE.genbutsuMin + (1 - TUNE.genbutsuMin) * age / TUNE.genbutsuWindow;
+        return { f, age };
+      }
+    }
+    return { f: 1 };
+  }
   // 「已見牌數」：自動就用真實數目；揀咗前／中／後段就用代表數字
   function seenEquivalent(state, seenTotal) {
     const fixed = { early: 12, mid: 38, late: 65 };
@@ -485,11 +499,13 @@
   // 防守參數（用模擬打 12 圈校正過）
   // rateTable：[已見牌數, 出銃率]，由模擬 72 圈（約 4 萬隻打出嘅牌）實測得出
   const TUNE = {
-    rateTable: [[10, 0.001], [27, 0.014], [42, 0.026], [57, 0.04], [72, 0.09], [90, 0.12]],
+    rateTable: [[10, 0.001], [27, 0.014], [42, 0.034], [57, 0.055], [72, 0.11], [90, 0.14]],
     dangerPow: 1.5,
+    genbutsuWindow: 12,  // 最近 12 隻打出嘅牌（大約三個圈）當現物
+    genbutsuMin: 0.1,    // 啱啱打出：出銃率乘 0.1，越舊越接近 1（模擬實測：0–1 隻前 ≈0.1、2–7 隻前 ≈0.3–0.4）
     meldBoost: [0.8, 1, 1.3, 1.8, 2.5],
   };
-  const STYLE_WEIGHT = { attack: 0.4, balance: 1, defense: 2.5 };
+  const STYLE_WEIGHT = { attack: 0.4, balance: 1, defense: 1.6 };
 
   function analyze(state) {
     const counts = state.hand.slice();
@@ -535,6 +551,11 @@
       const seenCopies = 4 - rem[t] - counts[t];
       const danger = dangerOf(t, rem);
       const risk = dealInRisk(t, danger, threats);            // 估計出銃機會同要賠幾多
+      const g = genbutsuFactor(t, state.recent);
+      if (g.f < 1) {
+        risk.prob *= g.f; risk.loss *= g.f; risk.shown *= g.f;
+        risk.extra.unshift('現物：' + (g.age === 0 ? '啱啱' : g.age + ' 隻牌之前') + '有人打過，冇人食');
+      }
       danger.score = risk.shown;
       danger.level = dangerLevel(risk.shown);
       danger.reasons = risk.extra.concat(danger.reasons, risk.safe);
@@ -628,7 +649,7 @@
   }
 
   const api = {
-    tileName, suitOf, isHonor, shantenStandard, shantenKokushi, shantenSevenPairs,
+    tileName, genbutsuFactor, suitOf, isHonor, shantenStandard, shantenKokushi, shantenSevenPairs,
     analyze, checkWin, TUNE, STYLE_WEIGHT, explain, shantenText, dangerOf, stageText, opponentThreats, fanText, fanBreakdown, winTotal, WIN_EXTRAS, payout, honorValue, TERMINALS_HONORS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

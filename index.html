@@ -35,6 +35,17 @@
   .seg button.on { background: var(--accent); color: #2a1e00; font-weight: 700; }
   .small-btn { border: 1px solid #2c7a61; background: transparent; color: var(--muted); border-radius: 6px; padding: 3px 8px; font-size: 12px; }
   .small-btn:disabled { opacity: .35; }
+  .flower-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  #flowers { display: flex; gap: 4px; flex-wrap: wrap; }
+  .flower { width: 34px; height: 40px; border-radius: 6px; border: 1px solid #2c7a61; background: transparent; color: var(--muted);
+    font-size: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; padding: 0; }
+  .flower small { font-size: 10px; opacity: .8; }
+  .flower:nth-child(5) { margin-left: 6px; }
+  .flower.mine { border-color: var(--accent); }
+  .flower.on { background: var(--tile); color: var(--red); border-color: var(--tile-edge); font-weight: 700; }
+  .flower.on.mine { box-shadow: 0 0 0 2px var(--accent); }
+  .genbutsu-row { margin-top: 8px; }
+  .genbutsu-row .hand { margin-top: 4px; }
   /* 手牌標題：細 mon 就標題一行、掣一行，唔好斷開 */
   h2.hand-head { flex-wrap: wrap; gap: 6px; }
   h2.hand-head > span:first-child { white-space: nowrap; }
@@ -112,14 +123,14 @@
       <label>門風 <select id="seatWind"><option value="27">東</option><option value="28">南</option><option value="29">西</option><option value="30">北</option></select></label>
       <label>起手 <select id="startSeat"><option value="27">東</option><option value="28">南</option><option value="29">西</option><option value="30">北</option></select> <span id="rotInfo" class="hint"></span></label>
       <label>起糊 <select id="minFan"><option value="0">0 番</option><option value="1">1 番</option><option value="3" selected>3 番</option></select></label>
-      <label>花／額外番 <select id="extraFan"><option value="0">0 番</option><option value="1" selected>1 番</option><option value="2">2 番</option><option value="3">3 番</option></select></label>
+      <label><input type="checkbox" id="noFlowerFan" checked> 無花 +1 番</label>
     </div>
     <div class="row" style="margin-top:8px">
       <label>模式 <select id="mode"><option value="fan">番數＋效率（推薦）</option><option value="efficiency">純效率（唔理番，只適合 0 番起）</option></select></label>
       <label><input type="checkbox" id="sevenPairs"> 計七對子（4番）</label>
     </div>
     <div class="row" style="margin-top:8px">
-      <label>攻守 <select id="style"><option value="attack">進攻</option><option value="balance" selected>平衡（推薦）</option><option value="defense">防守</option></select></label>
+      <label>攻守 <select id="style"><option value="attack">進攻</option><option value="balance" selected>平衡（推薦）</option><option value="defense">防守（少出銃）</option></select></label>
       <label>進度 <select id="stage"><option value="auto" selected>自動（按已見牌）</option><option value="early">前段</option><option value="mid">中段</option><option value="late">後段</option></select></label>
     </div>
   </section>
@@ -149,6 +160,7 @@
     <h2 class="hand-head"><span>我嘅手牌 <span id="handCount"></span></span><span class="row"><button class="small-btn" id="undo" title="撤銷上一步">↩ 撤銷</button><button class="small-btn" id="clearHand">清手牌</button><button class="small-btn" id="keepDealer">連莊</button><button class="small-btn" id="clearAll">新一局</button></span></h2>
     <div class="hand" id="melds"></div>
     <div class="hand" id="hand"></div>
+    <div class="flower-row"><span class="hint">花</span><div id="flowers"></div><span class="hint" id="flowerFan"></span></div>
   </section>
 
   <section id="resultSec">
@@ -164,7 +176,9 @@
   <section>
     <h2><span>場上已見（打出咗嘅牌） <span id="seenCount"></span></span><button class="small-btn" id="clearSeen">清除</button></h2>
     <div class="hand" id="seen"></div>
-    <p class="hint">輸入越多已見牌，入章數計得越準（例如二筒已經出晒 4 隻，就唔會再等）。</p>
+    <div id="genbutsuRow" class="genbutsu-row"><span class="hint">🟢 現物（最近打出、冇人食；左邊最新）</span><div class="hand" id="genbutsu"></div></div>
+    <p class="hint">輸入越多已見牌，入章數計得越準（例如二筒已經出晒 4 隻，就唔會再等）。<br>
+    按打出次序記：最近 12 隻冇人食嘅牌當「現物」，打嚟較安全（越新越安全）。撳「打出」嘅牌會自動記。</p>
   </section>
 </main>
 

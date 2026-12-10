@@ -71,10 +71,11 @@ function playHand(dealer, roundWind, handNo) {
   for (let i = wall.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [wall[i], wall[j]] = [wall[j], wall[i]]; }
   const ps = PLAYERS.map((cfg, i) => ({ ...cfg, i, hand: new Array(34).fill(0), melds: [], seat: 27 + ((i - dealer + 4) % 4) }));
   const river = new Array(34).fill(0);
+  const discards = []; // 由舊到新，冇人食嘅打出牌（現物用）
   for (let r = 0; r < 13; r++) for (let k = 0; k < 4; k++) ps[(dealer + k) % 4].hand[wall.pop()]++;
 
   const ctx = (p, hand) => ({
-    hand: hand || p.hand, melds: p.melds, seen: river,
+    hand: hand || p.hand, melds: p.melds, seen: river, recent: discards.slice(-12),
     opp: [ps[(p.i + 3) % 4].melds, ps[(p.i + 2) % 4].melds, ps[(p.i + 1) % 4].melds], // 上家、對家、下家
     seatWind: p.seat, roundWind, minFan: RULES.minFan, extraFan: RULES.extraFan,
     mode: p.mode, style: p.style, stage: 'auto', allowSevenPairs: false,
@@ -199,12 +200,18 @@ function playHand(dealer, roundWind, handNo) {
     const ck = bucket + '/' + allOpt.danger.level;
     stats.calib[ck] = stats.calib[ck] || { n: 0, hit: 0, pred: 0, raw: 0 };
     stats.calib[ck].n++; stats.calib[ck].pred += allOpt.dealIn; stats.calib[ck].raw += allOpt.danger.score;
+    // 現物校正：呢隻牌最近有冇人打過
+    let gAge = -1;
+    for (let a = 0; a < Math.min(discards.length, 8); a++) if (discards[discards.length - 1 - a] === t) { gAge = a; break; }
+    const gk = 'G' + (gAge < 0 ? '-' : gAge < 2 ? '0-1' : gAge < 4 ? '2-3' : '4-7') + '/' + bucket.slice(0, 1);
+    stats.calib[gk] = stats.calib[gk] || { n: 0, hit: 0, pred: 0, raw: 0 };
+    stats.calib[gk].n++; stats.calib[gk].pred += allOpt.dealIn; stats.calib[gk].raw += allOpt.danger.score;
     let hitHere = false;
     for (let k = 1; k <= 3; k++) {
       const q = ps[(turn + k) % 4]; const h = q.hand.slice(); h[t]++;
       const wq = MJ.checkWin(ctx(q, h)); if (wq && wq.fan.secured >= RULES.minFan) hitHere = true;
     }
-    if (hitHere) stats.calib[ck].hit++;
+    if (hitHere) { stats.calib[ck].hit++; stats.calib[gk].hit++; }
 
     // 食糊（截糊：由下家開始）
     for (let k = 1; k <= 3; k++) {
@@ -218,6 +225,7 @@ function playHand(dealer, roundWind, handNo) {
         return settle(q, p, wq.fan.secured, '食 ' + N(t));
       }
     }
+    discards.push(t); // 冇人食 → 之後當現物
     if (wall.length === 0) return { winner: null, how: '流局' };
 
     // 碰／槓（任何人）
