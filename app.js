@@ -22,7 +22,49 @@
     } catch (e) { /* ignore */ }
     return null;
   }
-  function save() { winExtras = {}; try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* 唔畀儲存就算 */ } }
+  function save() {
+    winExtras = {};
+    const json = JSON.stringify(state);
+    pushUndo(json);
+    try { localStorage.setItem(STORE, json); } catch (e) { /* 唔畀儲存就算 */ }
+  }
+
+  // ---------- 撤銷 ----------
+  // 每次改動前記低上一個狀態（連圈風、門風），最多 50 步
+  const UNDO_MAX = 50;
+  const undoStack = [];
+  let lastSnap = null; // 而家（已儲存）嘅狀態
+  function snapshot(json) {
+    return { state: json || JSON.stringify(state), roundWind: $('roundWind').value, seatWind: $('seatWind').value };
+  }
+  function pushUndo(json) {
+    if (lastSnap && lastSnap.state !== json) {
+      undoStack.push(lastSnap);
+      if (undoStack.length > UNDO_MAX) undoStack.shift();
+    }
+    lastSnap = snapshot(json);
+    updateUndoBtn();
+  }
+  function refreshSnap() { lastSnap = snapshot(); }
+  function updateUndoBtn() {
+    const b = $('undo');
+    if (b) b.disabled = undoStack.length === 0;
+  }
+  function undo() {
+    const prev = undoStack.pop();
+    if (!prev) return;
+    state = JSON.parse(prev.state);
+    const windsChanged = prev.roundWind !== $('roundWind').value || prev.seatWind !== $('seatWind').value;
+    setWind('roundWind', prev.roundWind);
+    setWind('seatWind', prev.seatWind);
+    winExtras = {};
+    try { localStorage.setItem(STORE, prev.state); } catch (e) { /* ignore */ }
+    lastSnap = prev;
+    updateUndoBtn();
+    showRot();
+    flash(windsChanged ? '已撤銷（圈風、門風都還原咗）' : '已撤銷');
+    render();
+  }
   function getPref(k) { try { return localStorage.getItem(STORE + ':' + k); } catch (e) { return null; } }
   function setPref(k, v) { try { localStorage.setItem(STORE + ':' + k, v); } catch (e) { /* ignore */ } }
 
@@ -160,7 +202,7 @@
     const h = $('targetHint');
     const old = h.dataset.orig || h.textContent;
     h.dataset.orig = old;
-    h.textContent = (/^(門風|連莊)/.test(msg) ? '🔄 ' : '⚠️ ') + msg;
+    h.textContent = (/^(門風|連莊|已撤銷|有新版本)/.test(msg) ? '🔄 ' : '⚠️ ') + msg;
     h.style.color = '#ffd27a';
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => { h.textContent = h.dataset.orig; h.style.color = ''; }, 2500);
@@ -223,7 +265,7 @@
     return n;
   }
   function showRot() { $('rotInfo').textContent = '已轉 ' + stepsFromStart() + '／4'; }
-  function setWind(id, v) { $(id).value = String(v); setPref(id, String(v)); }
+  function setWind(id, v) { $(id).value = String(v); setPref(id, String(v)); refreshSnap(); }
   function rotateWinds() {
     const seat = +$('seatWind').value, round = +$('roundWind').value;
     const next = NEXT_SEAT[seat];
@@ -251,11 +293,15 @@
     if (saved !== null) { if (el.type === 'checkbox') el.checked = saved === '1'; else el.value = saved; }
     el.addEventListener('change', () => {
       setPref(id === 'extraFan' ? 'extraFan2' : id, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value);
+      if (id === 'roundWind' || id === 'seatWind') refreshSnap();
       render();
     });
   }
 
   showRot();
+  refreshSnap();
+  $('undo').addEventListener('click', undo);
+  updateUndoBtn();
 
   function settings() {
     return {
@@ -518,4 +564,15 @@
   }
 
   render();
+
+  // 離線用（PWA）：只喺 https 或者本機先登記
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => { /* 唔支援就算 */ });
+      // 已經有舊版喺度，新版裝好就提一提（牌局記錄唔會冇）
+      if (navigator.serviceWorker.controller) {
+        navigator.serviceWorker.addEventListener('controllerchange', () => flash('有新版本，下次開就用到'));
+      }
+    });
+  }
 })();

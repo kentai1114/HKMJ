@@ -2,8 +2,16 @@
 <html lang="zh-HK">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>港式麻雀 AI 助手</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f3d2e">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="麻雀 AI">
 <meta name="claude:search" content="A Hong Kong mahjong discard helper for real-table play. Tap tiles to enter your hand, exposed melds and seen discards, and it recommends which tile to discard using shanten, tile acceptance and fan (番) routes such as half flush, full flush and all pungs. Green felt table look with cream mahjong tiles, built for phones.">
 <style>
   :root {
@@ -12,10 +20,10 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin: 0; font-family: -apple-system, "PingFang HK", "Noto Sans TC", sans-serif; background: var(--bg); color: var(--text); }
-  header { padding: 12px 14px 6px; display: flex; align-items: baseline; gap: 8px; }
+  header { padding: calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 6px calc(14px + env(safe-area-inset-left)); display: flex; align-items: baseline; gap: 8px; }
   header h1 { font-size: 19px; margin: 0; }
   header span { color: var(--muted); font-size: 12px; }
-  main { max-width: 760px; margin: 0 auto; padding: 0 10px 40px; }
+  main { max-width: 760px; margin: 0 auto; padding: 0 calc(10px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); }
   section { background: var(--panel); border-radius: 12px; padding: 10px; margin: 8px 0; }
   h2 { font-size: 14px; margin: 0 0 8px; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -26,6 +34,12 @@
   .seg button { flex: 1; border: 0; background: transparent; color: var(--muted); padding: 7px 8px; border-radius: 6px; font-size: 14px; }
   .seg button.on { background: var(--accent); color: #2a1e00; font-weight: 700; }
   .small-btn { border: 1px solid #2c7a61; background: transparent; color: var(--muted); border-radius: 6px; padding: 3px 8px; font-size: 12px; }
+  .small-btn:disabled { opacity: .35; }
+  /* 手牌標題：細 mon 就標題一行、掣一行，唔好斷開 */
+  h2.hand-head { flex-wrap: wrap; gap: 6px; }
+  h2.hand-head > span:first-child { white-space: nowrap; }
+  h2.hand-head .row { flex-wrap: nowrap; margin-left: auto; gap: 5px; }
+  h2.hand-head .small-btn { white-space: nowrap; padding: 3px 7px; }
 
   .tile {
     position: relative; width: 38px; height: 52px; border-radius: 6px; background: var(--tile);
@@ -132,7 +146,7 @@
   </section>
 
   <section>
-    <h2><span>我嘅手牌 <span id="handCount"></span></span><span class="row"><button class="small-btn" id="clearHand">清手牌</button><button class="small-btn" id="keepDealer">連莊</button><button class="small-btn" id="clearAll">新一局</button></span></h2>
+    <h2 class="hand-head"><span>我嘅手牌 <span id="handCount"></span></span><span class="row"><button class="small-btn" id="undo" title="撤銷上一步">↩ 撤銷</button><button class="small-btn" id="clearHand">清手牌</button><button class="small-btn" id="keepDealer">連莊</button><button class="small-btn" id="clearAll">新一局</button></span></h2>
     <div class="hand" id="melds"></div>
     <div class="hand" id="hand"></div>
   </section>

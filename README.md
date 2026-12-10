@@ -6,7 +6,9 @@
 
 真人打港式麻雀時用：撳牌輸入手牌，即刻話你**打邊隻最好**，仲會計番、睇防守。
 
-**👉 網頁版：https://kentai1114.github.io/HKMJ/**（手機開，加入主畫面就好似 app 咁用）
+**👉 網頁版：https://kentai1114.github.io/HKMJ/**
+
+> 📱 **加入主畫面**：iPhone 用 Safari 開 → 分享 → 「加入主畫面」；Android 用 Chrome 開 → ⋮ → 「安裝應用程式」。開過一次之後冇網都用得。
 
 > A Hong Kong mahjong discard advisor for real-table play. Tap in your hand and it recommends the best discard, considering tile efficiency, fan (番) routes and defence. Pure HTML + JavaScript, runs entirely in the browser — no server, no AI API, no cost.
 
@@ -22,6 +24,8 @@
 - **對手副露**：記低上家／對家／下家碰上槓，估佢做緊一色、對對糊、大三元、四喜
 - **轉風**：「新一局」自動轉門風，轉返去起手門風就轉圈風；「連莊」唔轉
 - **攻守取向**：進攻／平衡／防守
+- **撤銷**：撳錯牌撳「↩️ 撤銷」，最多返 50 步（連「新一局」轉咗嘅風都還原）
+- **離線用**：開過一次之後冇網都用得；加入主畫面會好似 app 咁全螢幕開
 
 ## 點用
 
@@ -87,6 +91,7 @@ node test/simulate.js 12 1 --calib   # 12 圈、seed 1、加埋危險度校正�
 | `engine.js` | 麻雀引擎：向聽、入章、番數路線、防守 |
 | `app.js` | 介面邏輯 |
 | `index.html` | 頁面同樣式 |
+| `sw.js`、`manifest.webmanifest`、`icons/` | 離線用（PWA） |
 | `test/engine.test.js` | 單元測試 |
 | `test/simulate.js` | 12 圈模擬 |
 | `.github/workflows/ci.yml` | 每次 push 自動跑測試同模擬 |
