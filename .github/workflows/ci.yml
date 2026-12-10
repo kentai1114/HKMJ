@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: 單元測試
+        run: npm test
+      - name: 模擬 4 圈（有錯就失敗）
+        run: node test/simulate.js 4 1
+      - name: 檢查 JS 語法
+        run: node --check app.js && node --check engine.js

@@ -1,0 +1,15 @@
+{
+  "name": "hkmj",
+  "version": "1.0.0",
+  "description": "港式麻雀 AI 助手：真人打牌時話你知打邊隻最好",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "python3 -m http.server 8765",
+    "test": "node test/engine.test.js",
+    "simulate": "node test/simulate.js 12 1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

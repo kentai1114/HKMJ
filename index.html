@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>港式麻雀 AI 助手</title>
+<meta name="claude:search" content="A Hong Kong mahjong discard helper for real-table play. Tap tiles to enter your hand, exposed melds and seen discards, and it recommends which tile to discard using shanten, tile acceptance and fan (番) routes such as half flush, full flush and all pungs. Green felt table look with cream mahjong tiles, built for phones.">
+<style>
+  :root {
+    --bg: #0f3d2e; --panel: #145240; --panel2: #1a6650; --text: #f3f1e8; --muted: #b9cfc5;
+    --tile: #fbf8ee; --tile-edge: #d8d2bd; --accent: #f2b632; --red: #c8282d; --blue: #1f5fa8; --green: #17803d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: -apple-system, "PingFang HK", "Noto Sans TC", sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 12px 14px 6px; display: flex; align-items: baseline; gap: 8px; }
+  header h1 { font-size: 19px; margin: 0; }
+  header span { color: var(--muted); font-size: 12px; }
+  main { max-width: 760px; margin: 0 auto; padding: 0 10px 40px; }
+  section { background: var(--panel); border-radius: 12px; padding: 10px; margin: 8px 0; }
+  h2 { font-size: 14px; margin: 0 0 8px; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  label { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+  select { background: var(--panel2); color: var(--text); border: 1px solid #2c7a61; border-radius: 6px; padding: 4px 6px; font-size: 14px; }
+  button { font: inherit; cursor: pointer; }
+  .seg { display: flex; background: var(--panel2); border-radius: 8px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: transparent; color: var(--muted); padding: 7px 8px; border-radius: 6px; font-size: 14px; }
+  .seg button.on { background: var(--accent); color: #2a1e00; font-weight: 700; }
+  .small-btn { border: 1px solid #2c7a61; background: transparent; color: var(--muted); border-radius: 6px; padding: 3px 8px; font-size: 12px; }
+
+  .tile {
+    position: relative; width: 38px; height: 52px; border-radius: 6px; background: var(--tile);
+    border: 1px solid var(--tile-edge); box-shadow: 0 3px 0 #c9c1a6; color: #222;
+    display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+    user-select: none; padding: 0;
+  }
+  .tile .n { font-size: 19px; font-weight: 800; }
+  .tile .s { font-size: 12px; margin-top: 3px; font-weight: 700; }
+  .tile.m .n { color: #222; } .tile.m .s { color: var(--red); }
+  .tile.p .n, .tile.p .s { color: var(--blue); }
+  .tile.s .n, .tile.s .s { color: var(--green); }
+  .tile.z .n { font-size: 22px; }
+  .tile.z5 .n { color: var(--red); } .tile.z6 .n { color: var(--green); }
+  .tile.z7 .n { color: #8a8a8a; border: 2px solid #7a9cc6; padding: 2px 3px; border-radius: 3px; font-size: 16px; }
+  .tile.sm { width: 28px; height: 38px; box-shadow: 0 2px 0 #c9c1a6; }
+  .tile.sm .n { font-size: 14px; } .tile.sm .s { font-size: 9px; margin-top: 1px; } .tile.sm.z .n { font-size: 16px; }
+  .tile.dim { opacity: .35; }
+  .tile.best { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .tile .badge { position: absolute; top: -6px; right: -6px; background: #333; color: #fff; font-size: 10px; border-radius: 8px; padding: 1px 4px; }
+  .tile .badge.zero { background: var(--red); }
+
+  .kb { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; justify-items: center; }
+  .kb .tile { width: 100%; max-width: 46px; }
+  .kb .gap { grid-column: span 2; }
+  .hand { min-height: 56px; display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; }
+  .meld { display: inline-flex; gap: 1px; padding: 3px; background: rgba(0,0,0,.2); border-radius: 6px; margin-right: 4px; }
+  .hint { color: var(--muted); font-size: 12px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 14px 0; }
+
+  .rec { background: linear-gradient(135deg, #f2b632, #e09a1a); color: #2a1e00; border-radius: 12px; padding: 12px; display: flex; gap: 12px; align-items: center; }
+  .rec .tile { width: 50px; height: 68px; } .rec .tile .n { font-size: 26px; } .rec .tile .s { font-size: 15px; }
+  .rec .txt { font-size: 14px; line-height: 1.5; }
+  .rec .txt b { font-size: 18px; }
+  .rec.win { background: linear-gradient(135deg, #ff6b6b, #c8282d); color: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chips button { border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff; border-radius: 16px; padding: 6px 10px; font-size: 13px; }
+  .chips button.on { background: #fff; color: var(--red); font-weight: 700; }
+  .actions { display: flex; gap: 6px; margin-top: 8px; }
+  .actions button { flex: 1; border: 0; border-radius: 8px; padding: 10px; font-size: 14px; font-weight: 700; }
+  .primary { background: var(--accent); color: #2a1e00; }
+  .ghost { background: var(--panel2); color: var(--text); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  th, td { padding: 5px 4px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.08); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  tr.top td { background: rgba(242,182,50,.12); }
+  .waits { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+  .route-list { font-size: 13px; line-height: 1.7; }
+  .route-list .r { display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,.1); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .meld-type { display: none; margin-top: 8px; }
+  .meld-type.show { display: flex; }
+  .dg { display: inline-block; min-width: 30px; text-align: center; border-radius: 10px; padding: 1px 6px; font-size: 12px; font-weight: 700; }
+  .dg.d0 { background: #2e8b57; color: #fff; } .dg.d1 { background: #9acd32; color: #1d2a00; }
+  .dg.d2 { background: #f2b632; color: #2a1e00; } .dg.d3 { background: #d9363e; color: #fff; }
+  .dgrow { align-items: center; padding: 4px 0; justify-content: flex-start !important; }
+  .opp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,.1); }
+  .opp-name { width: 40px; font-size: 13px; color: var(--muted); }
+  .seg button { white-space: nowrap; }
+  .warn { color: #ffd27a; font-size: 13px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header><h1>🀄 港式麻雀 AI 助手</h1><span>話你知打邊隻最好</span></header>
+<main>
+  <section>
+    <div class="row">
+      <label>圈風 <select id="roundWind"><option value="27">東</option><option value="28">南</option><option value="29">西</option><option value="30">北</option></select></label>
+      <label>門風 <select id="seatWind"><option value="27">東</option><option value="28">南</option><option value="29">西</option><option value="30">北</option></select></label>
+      <label>起手 <select id="startSeat"><option value="27">東</option><option value="28">南</option><option value="29">西</option><option value="30">北</option></select> <span id="rotInfo" class="hint"></span></label>
+      <label>起糊 <select id="minFan"><option value="0">0 番</option><option value="1">1 番</option><option value="3" selected>3 番</option></select></label>
+      <label>花／額外番 <select id="extraFan"><option value="0">0 番</option><option value="1" selected>1 番</option><option value="2">2 番</option><option value="3">3 番</option></select></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>模式 <select id="mode"><option value="fan">番數＋效率（推薦）</option><option value="efficiency">純效率（唔理番，只適合 0 番起）</option></select></label>
+      <label><input type="checkbox" id="sevenPairs"> 計七對子（4番）</label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>攻守 <select id="style"><option value="attack">進攻</option><option value="balance" selected>平衡（推薦）</option><option value="defense">防守</option></select></label>
+      <label>進度 <select id="stage"><option value="auto" selected>自動（按已見牌）</option><option value="early">前段</option><option value="mid">中段</option><option value="late">後段</option></select></label>
+    </div>
+  </section>
+
+  <section>
+    <div class="seg" id="target">
+      <button data-t="hand" class="on">✋ 手牌</button>
+      <button data-t="meld">🀄 我碰上</button>
+      <button data-t="opp">🎯 對手碰上</button>
+      <button data-t="seen">👀 已見</button>
+    </div>
+    <div class="seg meld-type" id="oppSel">
+      <button data-p="0">上家</button>
+      <button data-p="1">對家</button>
+      <button data-p="2" class="on">下家</button>
+    </div>
+    <div class="seg meld-type" id="meldType">
+      <button data-m="pung" class="on">碰</button>
+      <button data-m="chow">上（撳最細嗰隻）</button>
+      <button data-m="kong">槓</button>
+    </div>
+    <p class="hint" id="targetHint" style="margin:8px 0 6px">撳下面嘅牌加入手牌（摸牌後應有 14 隻）。撳手牌可以刪除。</p>
+    <div class="kb" id="keyboard"></div>
+  </section>
+
+  <section>
+    <h2><span>我嘅手牌 <span id="handCount"></span></span><span class="row"><button class="small-btn" id="clearHand">清手牌</button><button class="small-btn" id="keepDealer">連莊</button><button class="small-btn" id="clearAll">新一局</button></span></h2>
+    <div class="hand" id="melds"></div>
+    <div class="hand" id="hand"></div>
+  </section>
+
+  <section id="resultSec">
+    <h2><span>AI 建議</span></h2>
+    <div id="result"><div class="empty">輸入手牌之後會即刻分析。</div></div>
+  </section>
+
+  <section>
+    <h2><span>🎯 對手副露（撳一下刪除）</span></h2>
+    <div id="oppMelds"></div>
+  </section>
+
+  <section>
+    <h2><span>場上已見（打出咗嘅牌） <span id="seenCount"></span></span><button class="small-btn" id="clearSeen">清除</button></h2>
+    <div class="hand" id="seen"></div>
+    <p class="hint">輸入越多已見牌，入章數計得越準（例如二筒已經出晒 4 隻，就唔會再等）。</p>
+  </section>
+</main>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
