@@ -7,6 +7,7 @@
   const HONOR_NAMES = ['東', '南', '西', '北', '中', '發', '白'];
   const CN_NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
   const TERMINALS_HONORS = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
+  const TERMINALS = [0, 8, 9, 17, 18, 26];
 
   function tileName(t) {
     if (t < 27) return CN_NUM[t % 9] + SUIT_NAMES[Math.floor(t / 9)];
@@ -157,6 +158,10 @@
       }
     }
     if (!hasChow && meldAll(isHonor)) add({ id: 'honors', name: '字一色', base: 10, eligible: isHonor, struct: 'pungs' });
+    // 花幺：只有一、九同番子（唔再計對對糊，另計番牌）；清幺九：只有一、九
+    const yao = t => TERMINALS_HONORS.includes(t), term = t => TERMINALS.includes(t);
+    if (!hasChow && meldAll(yao)) add({ id: 'yao', name: '花幺', base: 4, eligible: yao, struct: 'pungs' });
+    if (!hasChow && meldAll(term)) add({ id: 'term', name: '清幺九', base: 10, eligible: term, struct: 'pungs' });
     if (ctx.melds.length === 0) {
       add({ id: 'kokushi', name: '十三么', base: 13, eligible: t => TERMINALS_HONORS.includes(t), special: 'kokushi' });
       if (ctx.allowSevenPairs) add({ id: 'seven', name: '七對子', base: ctx.sevenPairsFan, eligible: all, special: 'seven' });
@@ -185,7 +190,7 @@
     if (dp === 3) parts.push({ name: '大三元', fan: 8 });
     else if (dp === 2 && dPair) parts.push({ name: '小三元', fan: 5 });
     else for (const t of DRAGONS) if (pungs.has(t)) parts.push({ name: tileName(t) + '刻', fan: 1 });
-    if (wp === 3 && wPair) parts.push({ name: '小四喜', fan: 10 });
+    if (wp === 3 && wPair) parts.push({ name: '小四喜', fan: 6 }); // 唔再計門風圈風；另計混一色等
     else for (const t of WINDS) {
       const v = honorValue(t, ctx);
       if (pungs.has(t) && v) parts.push({ name: tileName(t) + '刻' + (v > 1 ? '（圈＋門風）' : ''), fan: v });
@@ -199,8 +204,12 @@
     const parts = [];
     const limit = (name) => ({ fan: 13, secured: 13, bonus: 0, bonusTiles: [], parts: [{ name, fan: 13 }] });
     if (route.base >= 13) return limit(route.name);
+    if (ctx.melds.length === 4 && ctx.melds.every(m => m.type === 'kong')) return limit('十八羅漢');
     if (route.base) parts.push({ name: route.name.replace(/（.*）/, ''), fan: route.base });
-    if (ctx.melds.every(m => m.concealed)) parts.push({ name: '門前清', fan: 1 }); // 暗槓唔影響門前清
+    // 門前清：只喺雞糊／平糊、而且冇番牌嘅手先計（有花打法，有番種就唔再加門前清）；暗槓唔影響門前清
+    const mq = (route.id === 'std' || route.id === 'ping') && ctx.melds.every(m => m.concealed) ? 1 : 0;
+    const MQ = { name: '門前清', fan: 1 };
+    const withMq = (honor) => honor + (honor === 0 ? mq : 0); // 有字牌番就冇門前清
     if (ctx.flowerParts) for (const f of ctx.flowerParts) parts.push(f);
     else if (ctx.extraFan) parts.push({ name: '花／無花', fan: ctx.extraFan });
     let bonus = 0, bonusTiles = [], expect = 0;
@@ -217,8 +226,10 @@
       // 逐個組合試：每對字牌假設有 40% 機會碰到
       const now = honorFan(pungs, new Set(pairs), ctx);
       if (now.fan >= 13) return limit(now.parts[0].name);
+      if (now.fan === 0 && mq) parts.splice(route.base ? 1 : 0, 0, MQ);
       parts.push(...now.parts);
-      let best = now.fan, bestSet = [];
+      const nowEff = withMq(now.fan);
+      let best = nowEff, bestSet = [];
       const k = Math.min(pairs.length, 6);
       for (let mask = 0; mask < (1 << k); mask++) {
         const P = new Set(pungs), rest = new Set(pairs);
@@ -228,14 +239,14 @@
           if (mask & (1 << i)) { P.add(pairs[i]); rest.delete(pairs[i]); prob *= 0.4; chosen.push(pairs[i]); }
           else prob *= 0.6;
         }
-        const f = honorFan(P, rest, ctx).fan;
+        const f = withMq(honorFan(P, rest, ctx).fan);
         expect += prob * f;
         if (f > best) { best = f; bestSet = chosen; }
       }
-      bonus = best - now.fan;
+      bonus = best - nowEff;
       bonusTiles = bestSet.map(tileName);
-      expect -= now.fan;
-    }
+      expect -= nowEff;
+    } else if (mq) parts.splice(route.base ? 1 : 0, 0, MQ);
     const secured = Math.min(13, parts.reduce((a, b) => a + b.fan, 0));
     return { fan: secured + Math.max(0, expect), secured, bonus: secured >= 13 ? 0 : bonus, bonusTiles, parts };
   }
@@ -417,11 +428,16 @@
         if (n >= 2 && suits.size === 1) {
           const S = [...suits][0], name = SUIT_NAMES[S];
           th.fan = Math.max(th.fan, honorMeld ? 4 : 6);
-          add('碰／上咗 ' + n + ' 組都係' + name + (honorMeld ? '同字' : '') + '，似做' + name + (honorMeld ? '子混一色' : '子一色'),
-            t => (suitOf(t) === S ? { m: 2 } : isHonor(t) ? { m: 1.5 } : { m: 0.15 }));
+          // 清一色已經落咗三組：再俾佢碰／上第四組（十二章落地）就要包自摸
+          const bao = n === 3 && !honorMeld;
+          add('碰／上咗 ' + n + ' 組都係' + name + (honorMeld ? '同字' : '') + '，似做' + name + (honorMeld ? '子混一色' : '子一色') +
+            (bao ? '；再打' + name + '俾佢碰／上就係十二章落地，要包自摸' : ''),
+            t => (suitOf(t) === S ? { m: 2, payMul: bao ? 2.5 : 1, bao } : isHonor(t) ? { m: 1.5 } : { m: 0.15 }));
         } else if (n >= 2 && suits.size === 0 && dragons.length < 2) {
           th.fan = Math.max(th.fan, 8);
-          add('落晒字牌，似做字一色', t => (isHonor(t) ? { m: 2 } : { m: 0.4 }));
+          const bao = n === 3;
+          add('落晒字牌，似做字一色' + (bao ? '；再打字牌俾佢碰就係十二章落地，要包自摸' : ''),
+            t => (isHonor(t) ? { m: 2, payMul: bao ? 2.5 : 1, bao } : { m: 0.4 }));
         }
         // 對對糊
         if (n >= 2 && allPung) {
@@ -453,10 +469,11 @@
       let fan = th.fan;
       if (best && best.v.direct) { pr = Math.max(pr, th.p * best.v.direct); fan = best.v.fan; }
       prob += pr;
-      loss += pr * payout(best && best.v.fan ? best.v.fan : fan);
+      loss += pr * payout(best && best.v.fan ? best.v.fan : fan) * (best && best.v.payMul ? best.v.payMul : 1);
       if (best) {
         shown = Math.max(shown, best.v.direct ? 1 : d);
-        if (m >= 1.5 && !best.quiet) warn.push(th.player + '：' + best.note);
+        if (best.v.bao) warn.push(th.player + '：十二章落地包自摸 — 佢已經落咗三組，呢隻俾佢碰／上你就要包');
+        else if (m >= 1.5 && !best.quiet) warn.push(th.player + '：' + best.note);
       }
     }
     return { prob, loss, shown, extra: warn, safe };
@@ -634,17 +651,22 @@
   }
 
   // 食糊時嘅額外番（運氣番，打牌嗰陣冇得預計）
+  // group：同一組只可以揀一個（自摸／槓上開花／槓上槓自摸）
   const WIN_EXTRAS = [
-    { id: 'tsumo', name: '自摸', fan: 1 },
-    { id: 'kongTsumo', name: '槓上自摸', fan: 2, replaces: 'tsumo' },
-    { id: 'haitei', name: '海底撈月', fan: 1, needs: 'tsumo' },
+    { id: 'tsumo', name: '自摸', fan: 1, label: '+1', group: 'tsumo' },
+    { id: 'kongTsumo', name: '槓上開花', fan: 2, label: '+2', group: 'tsumo' },
+    { id: 'kongKong', name: '槓上槓自摸', fan: 8, label: '8 番', group: 'tsumo' },
+    { id: 'haitei', name: '海底撈月', fan: 1, label: '+1' },
+    { id: 'heaven', name: '天糊', fan: 13, label: '爆棚' },
+    { id: 'earth', name: '地糊', fan: 13, label: '爆棚' },
   ];
   function winTotal(baseFan, extras) {
-    if (baseFan >= 13) return 13;
+    if (baseFan >= 13 || extras.heaven || extras.earth) return 13;
     let f = baseFan;
-    const tsumo = extras.tsumo || extras.kongTsumo || extras.haitei;
-    if (extras.kongTsumo) f += 2; else if (tsumo) f += 1;
-    if (extras.haitei) f += 1;
+    const tsumo = extras.tsumo || extras.kongTsumo || extras.kongKong || extras.haitei;
+    if (extras.kongTsumo) f += 2; else if (tsumo) f += 1;   // 槓上開花計兩番自摸
+    if (extras.haitei) f += 1;                               // 海底撈月計兩番自摸（自摸 1 + 1）
+    if (extras.kongKong) f = Math.max(f, 8);                 // 槓上槓自摸：例牌 8 番
     return Math.min(f, 13);
   }
 

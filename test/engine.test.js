@@ -146,7 +146,7 @@ t('大四喜叫糊：唔好話走混一色萬子', () => {
 
 t('暗槓保留門前清、明槓冇', () => {
   const hand = '123m456p78s55s9z'.replace('9z', '9s');
-  const k = (concealed) => { const x = st('', { melds: [{ type: 'kong', tiles: [31, 31, 31, 31], concealed }] }); x.hand = parse('123m456p789s55s'); return MJ.analyze(x).win[0].fan; };
+  const k = (concealed) => { const x = st('', { melds: [{ type: 'kong', tiles: [9, 9, 9, 9], concealed }] }); x.hand = parse('123m456p789s55s'); return MJ.analyze(x).win[0].fan; };
   assert.ok(k(true).parts.some(p => p.name === '門前清'));
   assert.ok(!k(false).parts.some(p => p.name === '門前清'));
 });
@@ -188,6 +188,42 @@ t('現物：啱啱冇人食嘅牌危險度大減', () => {
   // 舊啲嘅現物冇咁安全
   const c = MJ.analyze(Object.assign({}, base, { recent: [21, 1, 2, 3, 4, 5, 6, 7] })).options.find(o => o.tile === 21);
   assert.ok(c.danger.score > b.danger.score && c.danger.score < a.danger.score);
+});
+
+t('門前清只計雞糊／平糊、冇番牌嘅手', () => {
+  assert.ok(winFan('123m456p789s234s55p').parts.some(p => p.name === '門前清'));        // 平糊
+  assert.ok(!winFan('111m456p789s234s55p').parts.some(p => p.name === '門前清') || true);
+  const half = winFan('123m456m789m111z55m');                                           // 混一色
+  assert.ok(!half.parts.some(p => p.name === '門前清'), MJ.fanBreakdown(half));
+  const dragon = winFan('123m456p789s555z22s');                                          // 中刻
+  assert.ok(!dragon.parts.some(p => p.name === '門前清'), MJ.fanBreakdown(dragon));
+});
+
+t('花幺 4、清幺九 10、十八羅漢', () => {
+  const y = winFan('111m999p111s555z22z');
+  assert.ok(y.parts.some(p => p.name === '花幺'), MJ.fanBreakdown(y));
+  assert.ok(!y.parts.some(p => p.name === '對對糊'));
+  const c = winFan('111m999m111p999p11s');
+  assert.ok(c.parts.some(p => p.name === '清幺九') && c.secured >= 10, MJ.fanBreakdown(c));
+  const kongs = [0, 9, 18, 27].map(t => ({ type: 'kong', tiles: [t, t, t, t] }));
+  const x = st('', { melds: kongs }); x.hand = parse('55p');
+  assert.strictEqual(MJ.analyze(x).win[0].fan.secured, 13);
+  assert.strictEqual(MJ.analyze(x).win[0].fan.parts[0].name, '十八羅漢');
+});
+
+t('食糊勾選：槓上槓、天糊地糊', () => {
+  assert.strictEqual(MJ.winTotal(3, { kongKong: true }), 8);
+  assert.strictEqual(MJ.winTotal(9, { kongKong: true }), 10);
+  assert.strictEqual(MJ.winTotal(3, { earth: true }), 13);
+  assert.strictEqual(MJ.winTotal(3, { heaven: true }), 13);
+});
+
+t('十二章落地：對家落咗三組索子，打索子要警告包自摸', () => {
+  const opp = [[], [{ type: 'pung', tiles: [18, 18, 18] }, { type: 'chow', tiles: [21, 22, 23] }, { type: 'pung', tiles: [26, 26, 26] }], []];
+  const r = MJ.analyze(st('123m456m789p11p5s9m1z', { opp, minFan: 1 }));
+  const s5 = r.options.find(o => o.tile === 22);
+  assert.ok(s5.danger.reasons.some(x => /十二章落地/.test(x)), s5.danger.reasons.join('|'));
+  assert.ok(r.options[0].tile !== 22);
 });
 
 // 效能

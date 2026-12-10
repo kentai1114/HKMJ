@@ -7,7 +7,9 @@
   let target = 'hand';
   let meldType = 'pung';
   let oppSel = 2; // 0 上家、1 對家、2 下家
-  let winExtras = {}; // 食糊時剔咗嘅運氣番
+  // 食糊時剔咗嘅運氣番；默認乜都唔揀＝食出銃
+  const defaultExtras = () => ({});
+  let winExtras = defaultExtras();
 
   function newState() {
     return { hand: new Array(34).fill(0), melds: [], seen: new Array(34).fill(0), opp: [[], [], []],
@@ -26,7 +28,7 @@
     return null;
   }
   function save() {
-    winExtras = {};
+    winExtras = defaultExtras();
     const json = JSON.stringify(state);
     pushUndo(json);
     try { localStorage.setItem(STORE, json); } catch (e) { /* 唔畀儲存就算 */ }
@@ -60,7 +62,7 @@
     const windsChanged = prev.roundWind !== $('roundWind').value || prev.seatWind !== $('seatWind').value;
     setWind('roundWind', prev.roundWind);
     setWind('seatWind', prev.seatWind);
-    winExtras = {};
+    winExtras = defaultExtras();
     try { localStorage.setItem(STORE, prev.state); } catch (e) { /* ignore */ }
     lastSnap = prev;
     updateUndoBtn();
@@ -311,7 +313,7 @@
     return {
       roundWind: +$('roundWind').value, seatWind: +$('seatWind').value, minFan: +$('minFan').value,
       flowerParts: flowerParts(), mode: $('mode').value,
-      allowSevenPairs: $('sevenPairs').checked, sevenPairsFan: 4,
+      allowSevenPairs: $('sevenPairs').checked, sevenPairsFan: 3,
       style: $('style').value, stage: $('stage').value,
     };
   }
@@ -334,7 +336,6 @@
     const f = state.flowers || [];
     const cnt = f.filter(Boolean).length;
     if (cnt === 0) return $('noFlowerFan').checked ? [{ name: '無花', fan: 1 }] : [];
-    if (cnt === 8) return [{ name: '八仙過海', fan: 8 }];
     const parts = [];
     const me = seatNo();
     for (const set of [0, 4]) {
@@ -343,6 +344,13 @@
       else if (has[me]) parts.push({ name: '正花（' + FLOWER_NAMES[set + me] + '）', fan: 1 });
     }
     return parts;
+  }
+  // 花糊：七隻花即刻食糊 3 番、八隻（八仙過海）8 番；唔使理手牌，亦唔加其他番
+  function flowerWin() {
+    const cnt = (state.flowers || []).filter(Boolean).length;
+    if (cnt === 8) return { name: '八仙過海', fan: 8 };
+    if (cnt === 7) return { name: '七隻花', fan: 3 };
+    return null;
   }
   function renderFlowers() {
     const box = $('flowers'); box.innerHTML = '';
@@ -356,8 +364,10 @@
       b.addEventListener('click', () => { state.flowers[i] = !state.flowers[i]; save(); render(); });
       box.appendChild(b);
     });
+    const fw = flowerWin();
     const parts = flowerParts();
-    $('flowerFan').textContent = parts.length ? parts.map(p => p.name + ' ' + p.fan).join('、') + ' 番' : '冇花番';
+    $('flowerFan').textContent = fw ? '🌸 花糊：' + fw.name + ' ' + fw.fan + ' 番'
+      : parts.length ? parts.map(p => p.name + ' ' + p.fan).join('、') + ' 番' : '冇花番';
   }
 
   // 打出一隻牌：由手牌移去已見
@@ -465,7 +475,7 @@
     return box;
   }
 
-  // 食糊卡：可以剔自摸、槓上自摸、海底撈月
+  // 食糊卡：可以剔自摸、槓上開花、槓上槓自摸、海底撈月、天糊、地糊
   function winCard(w, minFan) {
     const c = document.createElement('div'); c.className = 'rec win';
     const txt = document.createElement('div'); txt.className = 'txt';
@@ -481,13 +491,15 @@
     const chips = document.createElement('div'); chips.className = 'chips';
     for (const x of MJ.WIN_EXTRAS) {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.id = x.id;
-      b.textContent = x.name + ' +' + x.fan;
+      b.textContent = x.name + ' ' + x.label;
       b.onclick = () => {
         winExtras[x.id] = !winExtras[x.id];
-        if (winExtras[x.id]) {
-          if (x.id === 'kongTsumo') winExtras.tsumo = false;
-          if (x.id === 'tsumo') winExtras.kongTsumo = false;
-        }
+        // 自摸／槓上開花／槓上槓自摸 只揀一個
+        if (x.group && winExtras[x.id]) for (const y of MJ.WIN_EXTRAS) if (y.group === x.group && y !== x) winExtras[y.id] = false;
+        // 冇揀任何自摸（食出銃）就唔可以有海底撈月
+        if (x.group && !MJ.WIN_EXTRAS.some(y => y.group === 'tsumo' && winExtras[y.id])) winExtras.haitei = false;
+        // 海底撈月一定係自摸
+        if (x.id === 'haitei' && winExtras.haitei && !MJ.WIN_EXTRAS.some(y => y.group === 'tsumo' && winExtras[y.id])) winExtras.tsumo = true;
         draw();
       };
       chips.appendChild(b);
@@ -536,6 +548,13 @@
 
   function renderResult(n, target14) {
     const out = $('result'); out.innerHTML = '';
+    const fw = flowerWin();
+    if (fw) {
+      const b = document.createElement('div'); b.className = 'rec win';
+      b.innerHTML = '<div class="txt"><b>🌸 花糊！' + fw.fan + ' 番</b><br>' + fw.name + ' 花糊 ' + fw.fan + ' = ' + fw.fan + ' 番<br>即刻食糊，唔計手牌番。</div>';
+      out.appendChild(b);
+      return;
+    }
     if (n === 0) { out.innerHTML = '<div class="empty">輸入手牌之後會即刻分析。</div>'; return; }
     const s = Object.assign({}, settings(), state);
     const res = MJ.analyze(s);
