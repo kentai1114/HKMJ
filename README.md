@@ -57,7 +57,7 @@
 |---|---|---|---|
 | 門前清（只計雞糊／平糊、冇番牌嘅手） | 1 | 對對糊 | 3 |
 | 平糊 | 1 | 混一色 | 3 |
-| 自摸 | 1 | 花幺（只有一九同番子，另計番牌） | 4 |
+| 自摸 | 1 | 花幺（只有一九同番子，另計番牌；混一色花幺 = 7） | 4 |
 | 中發白／門風／圈風刻（風位重疊 2） | 各 1 | 小三元 | 5 |
 | 無花（可關） | 1 | 小四喜（另計混一色等） | 6 |
 | 正花 | 每隻 1 | 清一色 | 7 |
@@ -75,7 +75,7 @@
 
 ```bash
 npm start            # 開本機伺服器 http://localhost:8765
-npm test             # 單元測試
+npm test             # 單元測試＋引擎亂數測試（6000 個隨機牌局）
 npm run simulate     # 四個 AI 打 12 圈
 ```
 
@@ -92,6 +92,10 @@ npm run simulate     # 四個 AI 打 12 圈
 node test/simulate.js 12 1 --calib   # 12 圈、seed 1、加埋危險度校正數據
 ```
 
+### 介面亂撳測試
+
+`test/fuzz-ui.js`：喺瀏覽器開住 app，將個檔案內容貼入 console，再跑 `await runFuzz({ steps: 2000, seed: 1 })`。佢會亂撳鍵盤、副露、已見、打出、花、撤銷、清除、新一局等，每一步檢查牌數、手牌上限、副露形狀、畫面同儲存一致、撤銷可以完全還原。
+
 ### 檔案
 
 | 檔案 | 用途 |
@@ -102,6 +106,8 @@ node test/simulate.js 12 1 --calib   # 12 圈、seed 1、加埋危險度校正�
 | `sw.js`、`manifest.webmanifest`、`icons/` | 離線用（PWA） |
 | `test/engine.test.js` | 單元測試 |
 | `test/simulate.js` | 12 圈模擬 |
+| `test/fuzz-engine.js` | 引擎亂數測試 |
+| `test/fuzz-ui.js` | 介面亂撳測試（瀏覽器） |
 | `.github/workflows/ci.yml` | 每次 push 自動跑測試同模擬 |
 | `.github/workflows/pages.yml` | push 去 main 自動部署 GitHub Pages |
 

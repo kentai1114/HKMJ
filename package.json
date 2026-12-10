@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "start": "python3 -m http.server 8765",
-    "test": "node test/engine.test.js",
+    "test": "node test/engine.test.js && node test/fuzz-engine.js",
     "simulate": "node test/simulate.js 12 1"
   },
   "engines": {

@@ -73,6 +73,13 @@
   function getPref(k) { try { return localStorage.getItem(STORE + ':' + k); } catch (e) { return null; } }
   function setPref(k, v) { try { localStorage.setItem(STORE + ':' + k, v); } catch (e) { /* ignore */ } }
 
+  function handCount() { return state.hand.reduce((a, b) => a + b, 0); }
+  // 碰／上嗰隻（人哋打出）：幾隻候選之中揀最近打出嗰隻（現物記錄），冇記錄就揀第一隻
+  function pickClaimed(cands) {
+    let best = cands[0], bestIdx = -1;
+    for (const x of cands) { const i = state.recent.lastIndexOf(x); if (i > bestIdx) { bestIdx = i; best = x; } }
+    return best;
+  }
   // 每隻牌用咗幾多（手牌 + 副露 + 已見）
   function used(t) {
     let n = state.hand[t] + state.seen[t];
@@ -113,6 +120,8 @@
   function addTile(t) {
     if (target === 'hand') {
       if (used(t) >= 4) return flash('呢隻牌已經用晒 4 隻');
+      const limit = 14 - 3 * state.melds.length;
+      if (handCount() >= limit) return flash('手牌已經有 ' + limit + ' 隻，請先打出一隻（或者撳手牌刪除）');
       state.hand[t]++;
     } else if (target === 'seen') {
       if (used(t) >= 4) return flash('呢隻牌已經用晒 4 隻');
@@ -147,17 +156,32 @@
       for (const x of tiles) {
         if (fromHand.length < maxFromHand && handCopy[x] > 0) { handCopy[x]--; fromHand.push(x); }
       }
+      // 落副露之後手牌數唔可以超過上限（例如手牌入面根本冇嗰兩隻牌）
+      const after = handCount() - fromHand.length, limitAfter = 14 - 3 * (state.melds.length + 1);
+      if (after > limitAfter) {
+        const need = tiles.length - 1;
+        return flash('手牌入面要有 ' + need + ' 隻先' + (meldType === 'chow' ? '上' : meldType === 'kong' ? '槓' : '碰') + '得（而家手牌 ' + handCount() + ' 隻，落完會多過 ' + limitAfter + ' 隻）');
+      }
       for (const x of fromHand) state.hand[x]--;
+      // 碰／上／明槓：人哋打出嗰隻如果已經記咗喺已見，就搬過嚟，唔好計多咗
+      const fromSeen = [];
+      const notInHand = tiles.slice();
+      for (const x of fromHand) notInHand.splice(notInHand.indexOf(x), 1);
+      const isConcealed = meldType === 'kong' && fromHand.length === 4;
+      const cands = notInHand.filter(x => state.seen[x] > 0);
+      if (!isConcealed && cands.length) { const x = pickClaimed(cands); state.seen[x]--; fromSeen.push(x); }
       const need = {};
       for (const x of tiles) need[x] = (need[x] || 0) + 1;
       for (const x in need) {
+        while (used(+x) + need[x] > 4 && state.seen[x] > 0) { state.seen[x]--; fromSeen.push(+x); }
         if (used(+x) + need[x] > 4) {
           for (const y of fromHand) state.hand[y]++;
+          for (const y of fromSeen) state.seen[y]++;
           return flash('隻牌數目唔夠組成呢個副露');
         }
       }
       // 四隻都係手牌出 = 暗槓（港式暗槓仍然計門前清）
-      state.melds.push({ type: meldType, tiles, fromHand, concealed: meldType === 'kong' && fromHand.length === 4 });
+      state.melds.push({ type: meldType, tiles, fromHand, fromSeen, concealed: meldType === 'kong' && fromHand.length === 4 });
     }
     save(); render();
   }
@@ -186,7 +210,8 @@
     // 碰／槓：打出嗰隻通常已經記咗喺已見
     if (meldType !== 'chow' && state.seen[t] > 0) { state.seen[t]--; fromSeen.push(t); }
     if (meldType === 'chow') {
-      for (const x of tiles) if (state.seen[x] > 0) { state.seen[x]--; fromSeen.push(x); break; }
+      const cands = tiles.filter(x => state.seen[x] > 0);
+      if (cands.length) { const x = pickClaimed(cands); state.seen[x]--; fromSeen.push(x); }
     }
     // 仲係超過 4 隻，就再由已見度扣
     const need = {};
@@ -241,7 +266,13 @@
     for (const x of $('meldType').children) x.classList.toggle('on', x === b);
   });
   $('clearHand').addEventListener('click', () => { state.hand.fill(0); state.melds = []; state.flowers = new Array(8).fill(false); save(); render(); });
-  $('clearSeen').addEventListener('click', () => { state.seen.fill(0); save(); render(); });
+  $('clearSeen').addEventListener('click', () => {
+    state.seen.fill(0); state.recent = [];
+    // 清咗已見之後，刪副露唔好再將打出嗰隻變返出嚟
+    for (const m of state.melds) m.fromSeen = [];
+    for (const list of state.opp) for (const m of list) m.fromSeen = [];
+    save(); render();
+  });
   // 撳兩下先清（artifact 入面唔可以用 confirm）
   function twoTap(id, label, action) {
     let armed = null;
@@ -396,6 +427,7 @@
       const remove = () => {
         state.melds.splice(i, 1);
         for (const x of m.fromHand || []) if (used(x) < 4) state.hand[x]++;
+        for (const x of m.fromSeen || []) if (used(x) < 4) state.seen[x]++;
         save(); render();
       };
       for (const t of m.tiles) g.appendChild(tileEl(t, { small: true, onClick: remove }));

@@ -211,6 +211,12 @@ t('花幺 4、清幺九 10、十八羅漢', () => {
   assert.strictEqual(MJ.analyze(x).win[0].fan.parts[0].name, '十八羅漢');
 });
 
+t('混一色花幺 = 混一色 3 + 花幺 4', () => {
+  const f = winFan('111m999m111z555z77z');
+  assert.ok(f.parts.some(p => p.name === '混一色花幺') && f.parts.some(p => p.name === '中刻'), MJ.fanBreakdown(f));
+  assert.ok(!f.parts.some(p => /對對糊/.test(p.name)));
+});
+
 t('食糊勾選：槓上槓、天糊地糊', () => {
   assert.strictEqual(MJ.winTotal(3, { kongKong: true }), 8);
   assert.strictEqual(MJ.winTotal(9, { kongKong: true }), 10);

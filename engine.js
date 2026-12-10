@@ -142,6 +142,7 @@
     add({ id: 'std', name: '雞糊／自由組合', base: 0, eligible: all, struct: 'any' });
     if (!hasPung) add({ id: 'ping', name: '平糊', base: 1, eligible: all, struct: 'chows' });
     if (!hasChow) add({ id: 'pung', name: '對對糊', base: 3, eligible: all, struct: 'pungs' });
+    const yao = t => TERMINALS_HONORS.includes(t), term = t => TERMINALS.includes(t);
     for (let s = 0; s < 3; s++) {
       const S = '（' + SUIT_NAMES[s] + '）';
       const half = t => suitOf(t) === s || isHonor(t);
@@ -150,6 +151,9 @@
         add({ id: 'half' + s, name: '混一色' + S, base: 3, eligible: half, struct: 'any' });
         if (!hasChow) add({ id: 'halfp' + s, name: '混一色對對糊' + S, base: 6, eligible: half, struct: 'pungs' });
         if (!hasPung) add({ id: 'halfc' + s, name: '混一色平糊' + S, base: 4, eligible: half, struct: 'chows' });
+        // 混一色花幺：混一色 3 + 花幺 4（花幺唔再計對對糊）
+        const hy = t => half(t) && yao(t);
+        if (!hasChow && meldAll(hy)) add({ id: 'halfyao' + s, name: '混一色花幺' + S, base: 7, eligible: hy, struct: 'pungs' });
       }
       if (meldAll(full)) {
         add({ id: 'full' + s, name: '清一色' + S, base: 7, eligible: full, struct: 'any' });
@@ -159,7 +163,6 @@
     }
     if (!hasChow && meldAll(isHonor)) add({ id: 'honors', name: '字一色', base: 10, eligible: isHonor, struct: 'pungs' });
     // 花幺：只有一、九同番子（唔再計對對糊，另計番牌）；清幺九：只有一、九
-    const yao = t => TERMINALS_HONORS.includes(t), term = t => TERMINALS.includes(t);
     if (!hasChow && meldAll(yao)) add({ id: 'yao', name: '花幺', base: 4, eligible: yao, struct: 'pungs' });
     if (!hasChow && meldAll(term)) add({ id: 'term', name: '清幺九', base: 10, eligible: term, struct: 'pungs' });
     if (ctx.melds.length === 0) {

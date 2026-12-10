@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
-      - name: 單元測試
+      - name: 單元測試＋引擎亂數測試
         run: npm test
       - name: 模擬 4 圈（有錯就失敗）
         run: node test/simulate.js 4 1
