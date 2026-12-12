@@ -21,7 +21,8 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin: 0; font-family: -apple-system, "PingFang HK", "Noto Sans TC", sans-serif; background: var(--bg); color: var(--text); }
   header { padding: calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 6px calc(14px + env(safe-area-inset-left)); display: flex; align-items: baseline; gap: 8px; }
-  header h1 { font-size: 19px; margin: 0; }
+  header h1 { font-size: 19px; margin: 0; display: flex; align-items: center; gap: 8px; }
+  header .logo { width: 30px; height: 30px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
   header span { color: var(--muted); font-size: 12px; }
   main { max-width: 760px; margin: 0 auto; padding: 0 calc(10px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); }
   section { background: var(--panel); border-radius: 12px; padding: 10px; margin: 8px 0; }
@@ -115,7 +116,7 @@
 </style>
 </head>
 <body>
-<header><h1>🀄 港式麻雀 AI 助手</h1><span>話你知打邊隻最好</span></header>
+<header><h1><img src="icons/icon-192.png" alt="" class="logo">港式麻雀 AI 助手</h1><span>話你知打邊隻最好</span></header>
 <main>
   <section>
     <div class="row">

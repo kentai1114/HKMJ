@@ -104,6 +104,7 @@ node test/simulate.js 12 1 --calib   # 12 圈、seed 1、加埋危險度校正�
 | `app.js` | 介面邏輯 |
 | `index.html` | 頁面同樣式 |
 | `sw.js`、`manifest.webmanifest`、`icons/` | 離線用（PWA） |
+| `tools/make_icons.py` | 產生 app 圖示 |
 | `test/engine.test.js` | 單元測試 |
 | `test/simulate.js` | 12 圈模擬 |
 | `test/fuzz-engine.js` | 引擎亂數測試 |
